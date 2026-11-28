@@ -30,6 +30,15 @@ def transformar_dados(dataframe_original):
             }
         )
 
+    # Limpando espaços nos valores das colunas
+    dataframe_copia['Entidade'] = dataframe_copia['Entidade'].str.strip()
+    dataframe_copia['Codigo'] = dataframe_copia['Codigo'].str.strip()
+
+    # Convertendo códigos vazios em valores ausentes
+    dataframe_copia['Codigo'] = dataframe_copia['Codigo'].replace('', None)
+
+    # Classificando os códigos
+    dataframe_copia['Tipo_Codigo'] = dataframe_copia['Codigo'].apply(classificacao_codigo)
     dataframe_copia['Tipo_Codigo'] = dataframe_copia['Codigo'].apply(classificacao_codigo)
 
     return dataframe_copia
