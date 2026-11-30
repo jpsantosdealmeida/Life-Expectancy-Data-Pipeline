@@ -42,8 +42,7 @@ def transformar_dados(dataframe_original):
 
     # Classificando os códigos
     dataframe_copia['Tipo_Codigo'] = dataframe_copia['Codigo'].apply(classificacao_codigo)
-    dataframe_copia['Tipo_Codigo'] = dataframe_copia['Codigo'].apply(classificacao_codigo)
-
+    
     logger.info('DataFrame transformado.')
     return dataframe_copia
 
