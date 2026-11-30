@@ -12,3 +12,6 @@ __pycache__/
 
 # Configurações locais
 .vscode/
+
+# Credenciais 
+credentials.env

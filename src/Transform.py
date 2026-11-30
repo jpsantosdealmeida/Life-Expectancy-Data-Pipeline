@@ -1,4 +1,7 @@
 import pandas as pd
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Funções Transformações
 def classificacao_codigo(codigo):
@@ -41,6 +44,7 @@ def transformar_dados(dataframe_original):
     dataframe_copia['Tipo_Codigo'] = dataframe_copia['Codigo'].apply(classificacao_codigo)
     dataframe_copia['Tipo_Codigo'] = dataframe_copia['Codigo'].apply(classificacao_codigo)
 
+    logger.info('DataFrame transformado.')
     return dataframe_copia
 
 
