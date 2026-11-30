@@ -74,7 +74,7 @@ def main():
             conexao.rollback()
             logging.warning('Rollback executado.')
 
-        logger.error(f"Erro na transação, rollback executado: {erro}.")
+        logger.exception('Erro durante a carga dos dados.')
         raise
     
     finally:

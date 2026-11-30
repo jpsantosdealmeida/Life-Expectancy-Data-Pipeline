@@ -7,7 +7,6 @@ def validar_quantidade_registros(df_original, df_tratado):
     
     quantidade_registros_df_original = len(df_original)
     quantidade_registros_df_tratado = len(df_tratado)
-    logger.info('Quantidade de registros validado. ')
     if quantidade_registros_df_original != quantidade_registros_df_tratado:
 
         logger.error('Divergência na quantidade de registros. '
@@ -19,6 +18,8 @@ def validar_quantidade_registros(df_original, df_tratado):
             f'Original: {quantidade_registros_df_original} | '
             f'Tratado: {quantidade_registros_df_tratado}.'
         )
+    
+    logger.info('Quantidade de registros validado. ')
         
     
 def validar_dataframe_vazio(df):
