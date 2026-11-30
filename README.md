@@ -1,4 +1,4 @@
-# Global Life Expectancy
+# Life Expectancy Data Pipeline
 
 Fiz este projeto durante minha mentoria em Engenharia de Dados. Comecei com um CSV de expectativa de vida e fui construindo o pipeline aos poucos, da exploração com pandas até a carga no PostgreSQL. Usei a série histórica de [expectativa de vida do Our World in Data](https://ourworldindata.org/grapher/life-expectancy).
 
