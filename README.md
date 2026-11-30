@@ -1,59 +1,185 @@
+<div align="center">
+
 # Life Expectancy Data Pipeline
 
-Fiz este projeto durante minha mentoria em Engenharia de Dados. Comecei com um CSV de expectativa de vida e fui construindo o pipeline aos poucos, da exploração com pandas até a carga no PostgreSQL. Usei a série histórica de [expectativa de vida do Our World in Data](https://ourworldindata.org/grapher/life-expectancy).
+**Pipeline ETL para processamento de dados históricos sobre expectativa de vida.**
 
-## O passo a passo que segui
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Pandas](https://img.shields.io/badge/Pandas-150458?style=for-the-badge&logo=pandas&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 
-### 1. Explorei o CSV antes de transformar os dados
+[Visão geral](#visão-geral) • [Arquitetura](#arquitetura-do-pipeline) • [Qualidade](#qualidade-dos-dados) • [Modelagem](#modelagem-relacional) • [Execução](#como-executar)
 
-Comecei lendo o arquivo com pandas para entender as quatro colunas: entidade, código, ano e expectativa de vida. Olhei os valores ausentes, a cobertura de anos e os valores extremos. Também filtrei entidades como Brasil, Europa e Mundo para entender o que cada linha representava.
+</div>
 
-A partir dessa exploração, adotei a combinação de entidade e ano como unidade de análise. Mantive os valores extremos e as lacunas de anos da fonte.
+---
 
-### 2. Padronizei os dados e classifiquei os códigos
+## Visão geral
 
-Renomeei as colunas para `Entidade`, `Codigo`, `Ano` e `Expectativa_Vida`. Depois, removi espaços extras dos nomes das entidades e dos códigos. Um detalhe que encontrei foi que havia códigos preenchidos só com espaços. Após a limpeza, passei a tratá-los como ausentes.
+Desenvolvi este projeto durante meus estudos em Engenharia de Dados, utilizando a série histórica de expectativa de vida do [Our World in Data](https://ourworldindata.org/grapher/life-expectancy).
 
-Criei a coluna `Tipo_Codigo` e usei `apply()` para aplicar a regra a cada código. Separei os valores ausentes em `SEM_CODIGO`, os que começam com `OWID_` em `OWID`, os que têm três letras em `POSSIVEL_ISO` e os demais em `OUTRO`. Usei `POSSIVEL_ISO` porque a regra verifica o formato do código.
+O objetivo foi construir um pipeline completo, desde a exploração dos dados brutos até o armazenamento em um banco relacional, priorizando qualidade, integridade e separação de responsabilidades.
 
-### 3. Transformei as conferências em validações no código
+<div align="center">
 
-No começo, eu imprimia as contagens e conferia os resultados no terminal. Depois, coloquei as regras em funções para interromper o pipeline se a tabela estivesse vazia, se a quantidade de linhas mudasse, se houvesse uma combinação repetida de entidade e ano ou se algum campo obrigatório estivesse ausente. Também incluí a checagem de expectativa de vida igual a zero ou negativa.
+| Registros processados | Entidades | Período | Cenários de validação |
+| :---: | :---: | :---: | :---: |
+| **21.565** | **265** | **1543–2023** | **12** |
 
-Preparei 12 arquivos CSV em `tests/` para exercitar casos válidos e inválidos, incluindo a diferença entre um código ausente, que pode ocorrer, e um ano ausente, que impede a carga.
+</div>
 
-### 4. Organizei o pipeline e gerei o CSV tratado
+## Arquitetura do pipeline
 
-Separei a leitura, a transformação, a validação e a gravação nos módulos de `src/`. Deixei o `main.py` responsável pela ordem das etapas. Com isso, passei a gerar `data/processed/expectativa_de_vida_tratada.csv` após a validação, a partir do arquivo bruto em `data/raw/`.
+```mermaid
+flowchart TD
+    A[CSV original - OWID] --> B[Extract]
+    B --> C[Transform]
+    C --> D[Validate]
+    D --> E[CSV processado]
+    E --> F[Load]
+    F --> G[(PostgreSQL)]
+    D -. Falha na validação .-> H[Interrupção do pipeline]
+    F -. Falha na carga .-> I[Rollback]
+```
 
-### 5. Modelei e carreguei os dados no PostgreSQL
+| Etapa | Responsabilidade |
+| :--- | :--- |
+| **Extract** | Leitura do CSV original com Pandas. |
+| **Transform** | Padronização das colunas, limpeza e classificação dos códigos. |
+| **Validate** | Verificação da qualidade e integridade dos dados. |
+| **Load** | Exportação do CSV tratado e carga relacional no PostgreSQL. |
+| **Main** | Orquestração das etapas e controle das transações. |
 
-Criei duas tabelas em `sql/create_table.sql`. A tabela `entidades` guarda uma linha por entidade. A tabela `expectativa_vida` guarda uma observação por entidade e ano e usa o ID da entidade como chave estrangeira.
+## Exploração e transformação
 
-Carreguei primeiro as entidades e montei um dicionário com seus IDs para preencher a chave estrangeira das observações. Usei `ON CONFLICT DO NOTHING` para ignorar chaves já existentes em uma reexecução. As duas cargas ficam na mesma transação, com `commit` ao concluir e `rollback` se ocorrer uma falha. Também adicionei logs para acompanhar as etapas, da leitura ao encerramento da conexão.
+Antes de implementar o pipeline, explorei os dados com Pandas para entender a cobertura histórica, os valores ausentes e o significado de cada observação.
 
-## Resultado
+Adotei a combinação **entidade + ano** como unidade de análise. Preservei os valores extremos e as lacunas históricas da fonte, sem preencher artificialmente os anos ausentes.
 
-O arquivo bruto e o CSV tratado ficaram com **21.565 registros**. A saída reúne **265 entidades** com observações entre **1543 e 2023**.
+Durante a limpeza, identifiquei códigos preenchidos apenas com espaços. Após a padronização, esses valores passaram a ser tratados como ausentes.
 
-| Classificação | Registros |
-| --- | ---: |
-| `POSSIVEL_ISO` | 19.452 |
-| `SEM_CODIGO` | 1.348 |
-| `OWID` | 765 |
-| `OUTRO` | 0 |
+### Classificação dos códigos
 
-Na execução que acompanhei pelos logs, o pipeline exportou o CSV tratado e chegou ao fim da carga nas duas tabelas. O que aprendi foi a levar as verificações que eu fazia no terminal para dentro do pipeline, para que os dados passem pelas mesmas regras em cada execução.
+| Classificação | Regra | Registros |
+| :--- | :--- | ---: |
+| `POSSIVEL_ISO` | Código formado por três letras | 19.452 |
+| `SEM_CODIGO` | Código ausente | 1.348 |
+| `OWID` | Código iniciado por `OWID_` | 765 |
+| `OUTRO` | Demais formatos | 0 |
+| **Total** | | **21.565** |
 
-## Como reproduzir no Windows
+> A classificação `POSSIVEL_ISO` verifica somente o formato do código, não sua validade oficial no padrão ISO.
 
-1. Crie um banco PostgreSQL e execute `sql/create_table.sql` nele.
-2. Copie `credentials.env.example` para `credentials.env` e preencha os dados da conexão.
-3. Coloque o CSV de origem em `data/raw/expectativa_de_vida.csv`. Os cabeçalhos esperados no arquivo usado no projeto são `Entity`, `Code`, `Year` e `Life expectancy`.
-4. Na raiz do projeto, instale as bibliotecas usadas pelo pipeline e execute o `main.py`.
+## Qualidade dos dados
+
+As verificações inicialmente realizadas no terminal foram convertidas em funções de validação reutilizáveis.
+
+| Validação | Regra |
+| :--- | :--- |
+| DataFrame vazio | Não permitido |
+| Quantidade de registros | Preservada após a transformação |
+| Duplicidades | Combinação entidade + ano deve ser única |
+| Campos obrigatórios | Entidade, ano, expectativa de vida e tipo de código não podem ser nulos |
+| Código ausente | Permitido |
+| Expectativa de vida | Deve ser maior que zero |
+
+A pasta `tests/` contém 12 arquivos CSV preparados para exercitar cenários válidos e inválidos, incluindo perda de registros e múltiplas falhas.
+
+## Modelagem relacional
+
+Os dados foram organizados em duas tabelas, separando o cadastro das entidades das observações históricas.
+
+<div align="center">
+  <img src="sql/Diagrama%20Projeto.png" alt="Diagrama relacional das tabelas entidades e expectativa de vida" width="760">
+</div>
+
+| Tabela | Responsabilidade |
+| :--- | :--- |
+| `entidades` | Cadastro único das entidades e classificação dos códigos. |
+| `expectativa_vida` | Observações históricas por entidade e ano. |
+
+### Decisões técnicas
+
+- **Integridade referencial:** chave estrangeira para relacionar as observações às entidades.
+- **Chave primária composta:** impede registros repetidos para uma mesma entidade e ano.
+- **Dicionário de IDs:** permite localizar o identificador da entidade sem percorrer repetidamente uma lista.
+- **Reexecução:** `ON CONFLICT DO NOTHING` evita inserir novamente chaves existentes.
+- **Transações:** as duas cargas compartilham a mesma transação, com `commit` ao concluir e `rollback` em caso de falha.
+- **Logging:** registro das etapas e das falhas durante a execução.
+
+## Estrutura do projeto
+
+```text
+.
+├── data/
+│   ├── raw/
+│   │   └── expectativa_de_vida.csv
+│   └── processed/
+│       └── expectativa_de_vida_tratada.csv
+├── src/
+│   ├── connection.py
+│   ├── extract.py
+│   ├── transform.py
+│   ├── validate.py
+│   └── load.py
+├── sql/
+│   ├── create_table.sql
+│   └── Diagrama Projeto.png
+├── tests/                      # 12 cenários em CSV
+├── main.py
+├── credentials.env.example
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
+
+## Como executar
+
+### 1. Preparar o ambiente (Windows)
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install pandas "psycopg[binary]" python-dotenv
+```
 
-O resultado em arquivo fica em `data/processed/expectativa_de_vida_tratada.csv`. O histórico da execução fica em `log_pipeline.log`.
+### 2. Configurar o PostgreSQL
+
+Crie um banco de dados e execute o script [`sql/create_table.sql`](sql/create_table.sql).
+
+Copie o arquivo de configuração:
+
+```powershell
+Copy-Item credentials.env.example credentials.env
+```
+
+Preencha `credentials.env` com os dados da sua conexão. Não versione suas credenciais.
+
+### 3. Preparar os dados
+
+O CSV original deve estar em `data/raw/expectativa_de_vida.csv`, com os cabeçalhos `Entity`, `Code`, `Year` e `Life expectancy`.
+
+### 4. Executar o pipeline
+
+```powershell
+.\.venv\Scripts\python.exe main.py
+```
+
+### Saídas
+
+| Destino | Resultado |
+| :--- | :--- |
+| `data/processed/expectativa_de_vida_tratada.csv` | Dados tratados e validados |
+| PostgreSQL | Dados organizados nas duas tabelas relacionais |
+| `log_pipeline.log` | Histórico da execução |
+
+## Aprendizados
+
+O principal aprendizado foi transformar uma exploração de dados em um processo automatizado e reutilizável.
+
+Durante o desenvolvimento, aprofundei meus conhecimentos em modularização, tratamento de exceções, qualidade de dados, modelagem relacional e controle de transações.
+
+Mais do que utilizar Python e SQL, passei a entender melhor as decisões envolvidas na construção de um pipeline de dados e a importância de incorporar as verificações de qualidade ao próprio código.
+
+---
+
+**Fonte dos dados:** [Our World in Data — Life expectancy](https://ourworldindata.org/grapher/life-expectancy).
