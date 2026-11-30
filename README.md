@@ -54,8 +54,6 @@ Na execução que acompanhei pelos logs, o pipeline exportou o CSV tratado e che
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install pandas "psycopg[binary]" python-dotenv
-.\.venv\Scripts\python.exe main.py
-```
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
 O resultado em arquivo fica em `data/processed/expectativa_de_vida_tratada.csv`. O histórico da execução fica em `log_pipeline.log`.
